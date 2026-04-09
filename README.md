@@ -154,6 +154,8 @@ python naip_download.py --help
 | `--extract-bands PRESET` | Band presets: `rgb`, `nir`, `cir` (multiple allowed) |
 | `--delete-source` | Delete 4-band source after band extraction |
 | `--force-redownload` | Re-download files already in checkpoint |
+| `--no-unzip` | Skip automatic ZIP extraction after download |
+| `--no-keep-zip` | Delete ZIP archive after extraction (default: keep) |
 | `--dry-run` | Search and estimate only; no download |
 | `--log-level LEVEL` | DEBUG, INFO, WARNING, ERROR |
 
@@ -166,12 +168,16 @@ Downloaded files are written to the configured output directory:
 ```
 output/
   m_3807708_ne_18_060_20210815.tif      # 4-band RGBI GeoTIFF
+  m_3807708_ne_18_060_20210815.xml      # USGS metadata sidecar
+  m_3807708_ne_18_060_20210815.zip      # Original archive (if keep_zip: true)
   m_3807708_ne_18_060_20210815_rgb.tif  # RGB extract (if --extract-bands rgb)
   m_3807708_ne_18_060_20210815_nir.tif  # NIR extract (if --extract-bands nir)
 ```
 
 Filenames follow the standard USGS DOQQ naming convention:
 `m_{quadrangle}_{corner}_{utm_zone}_{resolution}_{date}.tif`
+
+> **Note on ZIP delivery:** M2M sometimes delivers NAIP scenes as ZIP archives even when a GeoTIFF product is selected. The pipeline automatically detects and extracts these, renaming files to the canonical DOQQ filename found inside the archive. The original archive is kept as a `.zip` by default (`keep_zip: true` in config).
 
 Log files are written to `logs/naip_YYYYMMDD_HHMMSS.log`. Checkpoint files are stored in `checkpoints/`.
 
@@ -219,6 +225,7 @@ NAIP_Data_Pipeline/
 │   ├── aoi.py              # AOI loading and reprojection
 │   ├── estimator.py        # Pre-download size estimation
 │   ├── downloader.py       # aria2c parallel download + checkpoint
+│   ├── unzipper.py         # ZIP detection, extraction, and checkpoint update
 │   ├── bands.py            # GDAL band extraction
 │   └── logger.py           # Logging setup
 ├── logs/                   # Runtime log files (gitignored)

@@ -95,6 +95,19 @@ download:
   # Re-download files that already exist on disk (normally skipped).
   force_redownload: false
 
+  # Automatically extract ZIP archives delivered by M2M after download.
+  # M2M sometimes packages NAIP GeoTIFFs inside a ZIP even when a GeoTIFF
+  # product is selected. Extracted files are renamed to the canonical DOQQ
+  # filename found inside the archive (e.g. m_3807905_ne_17_060_20200703.tif).
+  # Override with: --no-unzip
+  unzip: true
+
+  # Keep the original ZIP archive after extraction.
+  # If false, the archive is deleted once extraction succeeds.
+  # Has no effect when unzip is false.
+  # Override with: --no-keep-zip
+  keep_zip: true
+
 # -----------------------------------------------------------------------------
 # Logging
 # -----------------------------------------------------------------------------

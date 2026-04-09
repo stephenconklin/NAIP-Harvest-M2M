@@ -43,6 +43,7 @@ from lib.aoi import load_aoi, bbox_to_m2m_spatial_filter
 from lib.m2m import M2MClient, M2MError
 from lib.estimator import estimate_and_confirm
 from lib.downloader import download_all
+from lib.unzipper import unzip_downloads
 from lib.bands import extract_bands_batch
 
 
@@ -198,7 +199,20 @@ def main() -> int:
         return 1
 
     # ------------------------------------------------------------------
-    # 6. Optional band extraction
+    # 6. Optional ZIP extraction
+    # ------------------------------------------------------------------
+    dl_cfg_unzip = cfg.get("download", {})
+    if dl_cfg_unzip.get("unzip", True) and completed_files:
+        log.info("Checking downloaded files for ZIP archives...")
+        completed_files = unzip_downloads(
+            files=completed_files,
+            output_dir=Path(output_dir),
+            keep_zip=dl_cfg_unzip.get("keep_zip", True),
+            checkpoint_dir=Path(dl_cfg.get("checkpoint_dir", "./checkpoints")),
+        )
+
+    # ------------------------------------------------------------------
+    # 7. Optional band extraction
     # ------------------------------------------------------------------
     band_cfg = cfg.get("bands", {})
     extract_presets = band_cfg.get("extract_bands", [])
@@ -321,6 +335,8 @@ def load_config(config_path: str) -> dict:
         "connections_per_file": 4,
         "checkpoint_dir": "./checkpoints",
         "force_redownload": False,
+        "unzip": True,
+        "keep_zip": True,
     })
     cfg.setdefault("logging", {"log_dir": "./logs", "level": "INFO"})
 
@@ -362,6 +378,12 @@ def apply_cli_overrides(cfg: dict, args: argparse.Namespace) -> None:
 
     if args.force_redownload:
         cfg["download"]["force_redownload"] = True
+
+    if args.no_unzip:
+        cfg["download"]["unzip"] = False
+
+    if args.no_keep_zip:
+        cfg["download"]["keep_zip"] = False
 
     if args.log_level:
         cfg["logging"]["level"] = args.log_level.upper()
@@ -470,6 +492,25 @@ examples:
         "--delete-source",
         action="store_true",
         help="Delete the 4-band source GeoTIFF after band extraction.",
+    )
+
+    # --- ZIP handling ---
+    parser.add_argument(
+        "--no-unzip",
+        action="store_true",
+        help=(
+            "Skip automatic ZIP extraction after download. "
+            "By default, ZIP archives delivered by M2M are extracted and "
+            "renamed to their canonical DOQQ filenames."
+        ),
+    )
+    parser.add_argument(
+        "--no-keep-zip",
+        action="store_true",
+        help=(
+            "Delete the ZIP archive after extraction (default: keep it). "
+            "Has no effect if --no-unzip is set."
+        ),
     )
 
     # --- Extract only ---
