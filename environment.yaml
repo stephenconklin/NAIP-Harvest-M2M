@@ -1,0 +1,31 @@
+name: naip-pipeline
+
+channels:
+  - conda-forge   # preferred for geospatial packages (GDAL, Fiona, Shapely)
+  - defaults
+
+dependencies:
+  # Python runtime
+  - python=3.11
+
+  # Geospatial stack (conda-forge bundles system GDAL libs — much easier than pip)
+  - gdal>=3.6
+  - fiona>=1.9
+  - shapely>=2.0
+  - pyproj>=3.6
+
+  # HTTP and config
+  - requests>=2.31
+  - pyyaml>=6.0
+
+  # Progress display
+  - tqdm>=4.66
+
+  # Parallel download engine
+  - aria2>=1.36
+
+  # Python pip (for any packages not available on conda-forge)
+  - pip
+  - pip:
+      # No additional pip-only packages required at this time.
+      # Add pip-only dependencies here if needed in the future.

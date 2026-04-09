@@ -1,0 +1,39 @@
+# credentials and user config (never commit)
+config.yaml
+
+# downloaded data
+output/
+
+# runtime artifacts
+logs/
+checkpoints/
+
+# python
+__pycache__/
+*.py[cod]
+*.pyo
+.env
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# editors and workspace files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.code-workspace
+
+# project-specific exclusions
+_NOTES.txt
+shapefiles/
+
+# claude code internal files
+.claude/

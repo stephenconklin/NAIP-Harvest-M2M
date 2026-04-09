@@ -1,0 +1,107 @@
+# =============================================================================
+# NAIP Data Pipeline — Example Configuration
+# =============================================================================
+# Copy this file to config.yaml and fill in your values.
+# config.yaml is gitignored and will never be committed.
+#
+# CLI flags override any value set here. Run with --help for all options.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# USGS M2M API Credentials
+# Generate your application token at: https://ers.cr.usgs.gov/profile/access
+# -----------------------------------------------------------------------------
+credentials:
+  username: "YOUR_ERS_USERNAME_HERE"
+  token: "YOUR_64_CHARACTER_APPLICATION_TOKEN_HERE"
+
+# -----------------------------------------------------------------------------
+# Area of Interest (AOI)
+# Path to a GeoJSON or Shapefile defining your download area.
+# Accepts: .geojson, .json, .shp
+# If a Shapefile, only the first feature's geometry is used.
+# Override with: --aoi /path/to/file.geojson
+# -----------------------------------------------------------------------------
+aoi:
+  path: ""   # e.g., "/path/to/my_area.geojson"
+
+# -----------------------------------------------------------------------------
+# Date Range(s)
+# Specify one or more date ranges. Use ISO 8601 format (YYYY-MM-DD).
+# Multiple ranges allow targeting specific acquisition cycles.
+# Override single range with: --start YYYY-MM-DD --end YYYY-MM-DD
+# -----------------------------------------------------------------------------
+dates:
+  ranges:
+    - start: "2020-01-01"
+      end:   "2020-12-31"
+    # Add additional ranges as needed:
+    # - start: "2022-01-01"
+    #   end:   "2022-12-31"
+
+# -----------------------------------------------------------------------------
+# NAIP Product Parameters
+# -----------------------------------------------------------------------------
+product:
+  # Spatial resolution filter. Leave blank to accept all available resolutions.
+  # Options: "30cm", "50cm", "60cm", "100cm", or "" (any)
+  resolution: ""
+
+  # Maximum number of scenes to return from the M2M search.
+  # Increase if your AOI is large. M2M caps individual pages at 50,000.
+  max_results: 50000
+
+# -----------------------------------------------------------------------------
+# Band Extraction (optional post-download step via GDAL)
+# Leave extract_bands empty [] to keep only the downloaded 4-band GeoTIFF.
+# Options: "rgb"  → extracts bands 1,2,3 → <scene>_rgb.tif
+#          "nir"  → extracts band 4      → <scene>_nir.tif
+#          "cir"  → extracts bands 4,1,2 → <scene>_cir.tif  (color infrared)
+# Multiple extractions are supported.
+# Override with: --extract-bands rgb nir
+# -----------------------------------------------------------------------------
+bands:
+  extract_bands: []
+  # extract_bands:
+  #   - rgb
+  #   - nir
+
+  # Delete the original 4-band source file after band extraction.
+  # Useful for saving disk space when you only need extracted bands.
+  delete_source_after_extract: false
+
+# -----------------------------------------------------------------------------
+# Output
+# -----------------------------------------------------------------------------
+output:
+  # Directory where downloaded files are saved.
+  # Subdirectories are created per scene: <output_dir>/<state>/<year>/<scene>.tif
+  dir: "./output"
+
+# -----------------------------------------------------------------------------
+# Download Settings
+# -----------------------------------------------------------------------------
+download:
+  # Number of simultaneous downloads (passed to aria2c --max-concurrent-downloads).
+  # Tune based on your connection. 4–8 is a good starting point.
+  max_concurrent: 5
+
+  # Connections per file (aria2c --split / --max-connection-per-server).
+  connections_per_file: 4
+
+  # Directory for checkpoint files (tracks completed downloads for resume support).
+  checkpoint_dir: "./checkpoints"
+
+  # Re-download files that already exist on disk (normally skipped).
+  force_redownload: false
+
+# -----------------------------------------------------------------------------
+# Logging
+# -----------------------------------------------------------------------------
+logging:
+  # Directory where log files are written.
+  log_dir: "./logs"
+
+  # Log verbosity level for the log file.
+  # Options: DEBUG, INFO, WARNING, ERROR
+  level: "INFO"
