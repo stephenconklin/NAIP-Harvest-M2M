@@ -73,6 +73,12 @@ def main() -> int:
     log.info("=" * 60)
 
     # ------------------------------------------------------------------
+    # Extract-only mode — skip M2M and download, process existing files
+    # ------------------------------------------------------------------
+    if cfg.get("_extract_only"):
+        return _run_extract_only(cfg, log)
+
+    # ------------------------------------------------------------------
     # 1. Load AOI
     # ------------------------------------------------------------------
     aoi_path = cfg.get("aoi", {}).get("path", "")
@@ -215,6 +221,72 @@ def main() -> int:
 
 
 # ---------------------------------------------------------------------------
+# Extract-only mode
+# ---------------------------------------------------------------------------
+
+def _run_extract_only(cfg: dict, log) -> int:
+    """
+    Standalone band extraction — no M2M API calls, no downloading.
+
+    Scans the configured output directory for existing 4-band source GeoTIFFs
+    (excludes files already ending in _rgb.tif, _nir.tif, _cir.tif) and runs
+    the requested band extraction presets on each one.
+
+    Args:
+        cfg: Loaded and CLI-overridden config dict.
+        log: Logger instance.
+
+    Returns:
+        0 on success, 1 on error.
+    """
+    output_dir = Path(cfg.get("output", {}).get("dir", "./output"))
+    extract_presets = cfg.get("bands", {}).get("extract_bands", [])
+    delete_source = cfg.get("bands", {}).get("delete_source_after_extract", False)
+
+    if not extract_presets:
+        log.error(
+            "--extract-only requires --extract-bands. "
+            "Specify one or more of: rgb, nir, cir."
+        )
+        return 1
+
+    if not output_dir.exists():
+        log.error("Output directory does not exist: %s", output_dir)
+        return 1
+
+    # Glob for *.tif, exclude already-extracted band files
+    extracted_suffixes = ("_rgb.tif", "_nir.tif", "_cir.tif")
+    source_files = [
+        p for p in sorted(output_dir.glob("*.tif"))
+        if not any(p.name.endswith(s) for s in extracted_suffixes)
+    ]
+
+    if not source_files:
+        log.warning(
+            "No source GeoTIFFs found in: %s  "
+            "(files ending in _rgb.tif/_nir.tif/_cir.tif are excluded as already extracted)",
+            output_dir,
+        )
+        return 0
+
+    log.info("Found %d source GeoTIFF(s) in: %s", len(source_files), output_dir)
+    log.info("Extracting preset(s): %s", ", ".join(extract_presets))
+    if delete_source:
+        log.info("Source files will be deleted after extraction.")
+
+    extract_bands_batch(
+        source_files=source_files,
+        presets=extract_presets,
+        delete_source=delete_source,
+    )
+
+    log.info("=" * 60)
+    log.info("Band extraction complete.")
+    log.info("=" * 60)
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 
@@ -295,6 +367,7 @@ def apply_cli_overrides(cfg: dict, args: argparse.Namespace) -> None:
         cfg["logging"]["level"] = args.log_level.upper()
 
     cfg["_dry_run"] = args.dry_run
+    cfg["_extract_only"] = args.extract_only
 
 
 # ---------------------------------------------------------------------------
@@ -397,6 +470,16 @@ examples:
         "--delete-source",
         action="store_true",
         help="Delete the 4-band source GeoTIFF after band extraction.",
+    )
+
+    # --- Extract only ---
+    parser.add_argument(
+        "--extract-only",
+        action="store_true",
+        help=(
+            "Skip download. Scan --output directory for existing 4-band GeoTIFFs "
+            "and run band extraction only. Requires --extract-bands."
+        ),
     )
 
     # --- Dry run ---
