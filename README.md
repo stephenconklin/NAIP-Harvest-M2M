@@ -53,8 +53,8 @@ NAIP data is downloaded free of charge via the USGS M2M API. A one-time account 
 ## Installation
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/NAIP_Data_Pipeline.git
-cd NAIP_Data_Pipeline
+git clone https://github.com/YOUR_USERNAME/NAIP-Harvest-M2M.git
+cd NAIP-Harvest-M2M
 conda env create -f environment.yaml
 conda activate naip-pipeline
 ```
@@ -73,6 +73,7 @@ Edit `config.yaml`:
 
 ```yaml
 credentials:
+  username: "your_usgs_username"
   token: "YOUR_64_CHARACTER_APPLICATION_TOKEN_HERE"
 
 aoi:
@@ -156,6 +157,7 @@ python naip_download.py --help
 | `--force-redownload` | Re-download files already in checkpoint |
 | `--no-unzip` | Skip automatic ZIP extraction after download |
 | `--no-keep-zip` | Delete ZIP archive after extraction (default: keep) |
+| `--extract-only` | Skip download; extract bands from existing files in output dir |
 | `--dry-run` | Search and estimate only; no download |
 | `--log-level LEVEL` | DEBUG, INFO, WARNING, ERROR |
 
@@ -179,7 +181,7 @@ Filenames follow the standard USGS DOQQ naming convention:
 
 > **Note on ZIP delivery:** M2M sometimes delivers NAIP scenes as ZIP archives even when a GeoTIFF product is selected. The pipeline automatically detects and extracts these, renaming files to the canonical DOQQ filename found inside the archive. The original archive is kept as a `.zip` by default (`keep_zip: true` in config).
 
-Log files are written to `logs/naip_YYYYMMDD_HHMMSS.log`. Checkpoint files are stored in `checkpoints/`.
+Log files and checkpoint files are written alongside the output directory — to `<output_dir>/../logs/` and `<output_dir>/../checkpoints/` respectively. Setting `output.dir` in config is all that's needed; the sibling directories are created automatically.
 
 ---
 
@@ -216,10 +218,10 @@ Extracted files are LZW-compressed, tiled GeoTIFFs with the same CRS and geotran
 ## Project Structure
 
 ```
-NAIP_Data_Pipeline/
+NAIP-Harvest-M2M/
 ├── naip_download.py        # Main entry point
 ├── config.example.yaml     # Documented config template
-├── requirements.txt        # Python dependencies
+├── environment.yaml        # Conda environment (Python 3.11, GDAL, aria2c, …)
 ├── lib/
 │   ├── m2m.py              # USGS M2M API client
 │   ├── aoi.py              # AOI loading and reprojection
@@ -228,9 +230,11 @@ NAIP_Data_Pipeline/
 │   ├── unzipper.py         # ZIP detection, extraction, and checkpoint update
 │   ├── bands.py            # GDAL band extraction
 │   └── logger.py           # Logging setup
-├── logs/                   # Runtime log files (gitignored)
-├── checkpoints/            # Download checkpoint files (gitignored)
-└── output/                 # Downloaded imagery (gitignored)
+└── shapefiles/             # Sample AOIs for testing (Dolly Sods, WV)
+
+# Runtime directories — created automatically under output.dir's parent:
+#   <output_dir>/../logs/           log files (gitignored)
+#   <output_dir>/../checkpoints/    checkpoint files (gitignored)
 ```
 
 ---

@@ -159,6 +159,13 @@ def main() -> int:
                 )
                 return 0
 
+            # Dry run: sizes are already in download_options — skip URL staging
+            dry_run = cfg.get("_dry_run", False)
+            if dry_run:
+                estimate_and_confirm(download_options, dry_run=True)
+                log.info("Exiting without downloading.")
+                return 0
+
             # Request download URLs
             download_urls = client.get_download_urls(download_options)
 
@@ -172,8 +179,7 @@ def main() -> int:
     # ------------------------------------------------------------------
     # 4. Pre-download size estimate + confirmation
     # ------------------------------------------------------------------
-    dry_run = cfg.get("_dry_run", False)
-    confirmed = estimate_and_confirm(download_urls, dry_run=dry_run)
+    confirmed = estimate_and_confirm(download_urls, dry_run=False)
 
     if not confirmed:
         log.info("Exiting without downloading.")
@@ -217,13 +223,15 @@ def main() -> int:
     band_cfg = cfg.get("bands", {})
     extract_presets = band_cfg.get("extract_bands", [])
 
-    if extract_presets and completed_files:
+    tif_files = [f for f in completed_files if f.suffix.lower() == ".tif"]
+
+    if extract_presets and tif_files:
         log.info(
             "Running band extraction for preset(s): %s",
             ", ".join(extract_presets),
         )
         extract_bands_batch(
-            source_files=completed_files,
+            source_files=tif_files,
             presets=extract_presets,
             delete_source=band_cfg.get("delete_source_after_extract", False),
         )
@@ -330,15 +338,22 @@ def load_config(config_path: str) -> dict:
     cfg.setdefault("product", {"max_results": 50000})
     cfg.setdefault("bands", {"extract_bands": [], "delete_source_after_extract": False})
     cfg.setdefault("output", {"dir": "./output"})
-    cfg.setdefault("download", {
-        "max_concurrent": 5,
-        "connections_per_file": 4,
-        "checkpoint_dir": "./checkpoints",
-        "force_redownload": False,
-        "unzip": True,
-        "keep_zip": True,
-    })
-    cfg.setdefault("logging", {"log_dir": "./logs", "level": "INFO"})
+
+    # Derive sibling dirs from output dir so logs and checkpoints live
+    # alongside downloaded data rather than in the project directory.
+    output_parent = Path(cfg["output"].get("dir", "./output")).parent
+
+    dl = cfg.setdefault("download", {})
+    dl.setdefault("max_concurrent", 5)
+    dl.setdefault("connections_per_file", 4)
+    dl.setdefault("checkpoint_dir", str(output_parent / "checkpoints"))
+    dl.setdefault("force_redownload", False)
+    dl.setdefault("unzip", True)
+    dl.setdefault("keep_zip", True)
+
+    log_cfg = cfg.setdefault("logging", {})
+    log_cfg.setdefault("log_dir", str(output_parent / "logs"))
+    log_cfg.setdefault("level", "INFO")
 
     return cfg
 

@@ -35,11 +35,13 @@ M2M_BASE_URL = "https://m2m.cr.usgs.gov/api/api/json/stable"
 # USGS EarthExplorer dataset alias for NAIP
 NAIP_DATASET_NAME = "NAIP"
 
-# Seconds to wait between polling download-retrieve for staged URLs
-_POLL_INTERVAL = 10
+# Seconds to wait between polling download-retrieve for staged URLs.
+# DDS can take 10–30 minutes to stage large NAIP files.
+_POLL_INTERVAL = 30
 
-# Maximum number of polling attempts before giving up on staging
-_MAX_POLL_ATTEMPTS = 30
+# Maximum number of polling attempts before giving up on staging.
+# 60 attempts × 30s = 30 minutes total wait.
+_MAX_POLL_ATTEMPTS = 60
 
 
 # ---------------------------------------------------------------------------
@@ -197,6 +199,7 @@ class M2MClient:
             List of download option dicts ready for download-request.
         """
         entity_ids = [s["entityId"] for s in scenes]
+        display_id_map = {s["entityId"]: s.get("displayId", "") for s in scenes}
         log.info("Fetching download options for %d scene(s)...", len(entity_ids))
 
         # M2M accepts up to 50,000 entityIds per call
@@ -242,6 +245,11 @@ class M2MClient:
         # Prefer GeoTIFF over JP2 where both options exist for the same scene.
         # Group by entityId, pick the best match per scene.
         tiff_options = _prefer_geotiff(available)
+
+        for opt in tiff_options:
+            eid = opt.get("entityId", "")
+            if eid in display_id_map:
+                opt["displayId"] = display_id_map[eid]
 
         log.info(
             "Download options: %d total, %d available via DDS, %d selected",
@@ -293,19 +301,41 @@ class M2MClient:
             "returnAvailable": True,
         }
         request_result = self._post("download-request", request_payload)
+        log.debug("  download-request raw response: %s", request_result)
+
+        display_id_map = {o["entityId"]: o.get("displayId", "") for o in download_options}
 
         available = request_result.get("availableDownloads", [])
         preparing = request_result.get("preparingDownloads", [])
 
+        # preparingDownloads items carry entityId but not displayId — inject it.
+        for item in preparing:
+            eid = item.get("entityId", "")
+            if eid in display_id_map and display_id_map[eid]:
+                item["displayId"] = display_id_map[eid]
+
+        # When M2M marks downloads as duplicates, they are already queued in DDS
+        # under the original label. The staging URLs in preparingDownloads are
+        # DDS ticket references — not downloadable. Final URLs come from
+        # download-retrieve once DDS finishes staging.
+        duplicate_labels = set(request_result.get("duplicateProducts", {}).values())
+
         log.info(
-            "  Immediately available: %d | Staging: %d",
+            "  Immediately available: %d | Staging (DDS queue): %d",
             len(available),
             len(preparing),
         )
 
-        # Poll for staged downloads
         if preparing:
-            staged = self._poll_downloads(label, len(preparing))
+            # Use the original label if these are duplicate requests, because DDS
+            # tracks them under the label from the first download-request call.
+            poll_label = next(iter(duplicate_labels)) if duplicate_labels else label
+            if duplicate_labels:
+                log.debug(
+                    "  Duplicate products queued under existing label '%s' — polling that label",
+                    poll_label,
+                )
+            staged = self._poll_downloads(poll_label, len(preparing))
             available.extend(staged)
 
         # Normalise output shape
@@ -346,12 +376,16 @@ class M2MClient:
             available = retrieve_result.get("available", [])
             collected = available  # M2M returns cumulative list
 
-            log.debug(
-                "  Poll %d/%d: %d/%d URL(s) ready",
+            queue_size = retrieve_result.get("queueSize", "?")
+            requested_count = len(retrieve_result.get("requested", []))
+
+            log.info(
+                "  Poll %d/%d: %d ready | %s queued | %d staging",
                 attempt,
                 _MAX_POLL_ATTEMPTS,
                 len(collected),
-                expected_count,
+                queue_size,
+                requested_count,
             )
 
             if len(collected) >= expected_count:

@@ -119,8 +119,16 @@ def _extract_zip(src: Path, output_dir: Path, keep_zip: bool) -> list[Path]:
     """
     extracted: list[Path] = []
 
+    # Rename the source to .zip before extraction. On case-insensitive
+    # filesystems (macOS HFS+), the archive name and the member name it
+    # contains can be identical under case-folding (e.g. M_xxx.tif vs
+    # m_xxx.tif). Renaming first prevents opening the destination for
+    # writing from truncating the still-open source archive.
+    zip_src = src.with_suffix(".zip")
+    src.rename(zip_src)
+
     try:
-        with zipfile.ZipFile(src, "r") as zf:
+        with zipfile.ZipFile(zip_src, "r") as zf:
             members = zf.namelist()
             log.info(
                 "Extracting %s  (%d member(s): %s)",
@@ -135,18 +143,20 @@ def _extract_zip(src: Path, output_dir: Path, keep_zip: bool) -> list[Path]:
                 extracted.append(dest)
                 log.debug("  Extracted: %s", dest.name)
 
-    except zipfile.BadZipFile as exc:
-        log.error("Could not open archive %s: %s", src.name, exc)
+    except (zipfile.BadZipFile, EOFError) as exc:
+        log.error(
+            "Archive %s is corrupt or truncated (%s). "
+            "Delete the file and re-run to trigger a fresh download.",
+            zip_src.name, exc,
+        )
         return []
 
-    # Handle the original archive
+    # Handle the renamed archive
     if keep_zip:
-        zip_dest = src.with_suffix(".zip")
-        src.rename(zip_dest)
-        log.info("Archive renamed: %s → %s", src.name, zip_dest.name)
+        log.info("Archive kept: %s", zip_src.name)
     else:
-        src.unlink()
-        log.info("Archive deleted: %s", src.name)
+        zip_src.unlink()
+        log.info("Archive deleted: %s", zip_src.name)
 
     return extracted
 

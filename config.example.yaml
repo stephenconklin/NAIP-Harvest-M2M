@@ -74,8 +74,8 @@ bands:
 # Output
 # -----------------------------------------------------------------------------
 output:
-  # Directory where downloaded files are saved.
-  # Subdirectories are created per scene: <output_dir>/<state>/<year>/<scene>.tif
+  # Root output directory. Downloaded files are saved under <dir>/output/<state>/<year>/<scene>.tif.
+  # Logs and checkpoints are written to sibling directories <dir>/logs/ and <dir>/checkpoints/.
   dir: "./output"
 
 # -----------------------------------------------------------------------------
@@ -90,7 +90,8 @@ download:
   connections_per_file: 4
 
   # Directory for checkpoint files (tracks completed downloads for resume support).
-  checkpoint_dir: "./checkpoints"
+  # Defaults to a "checkpoints/" sibling of output.dir — override only if needed.
+  # checkpoint_dir: "/custom/path/checkpoints"
 
   # Re-download files that already exist on disk (normally skipped).
   force_redownload: false
@@ -113,7 +114,8 @@ download:
 # -----------------------------------------------------------------------------
 logging:
   # Directory where log files are written.
-  log_dir: "./logs"
+  # Defaults to a "logs/" sibling of output.dir — override only if needed.
+  # log_dir: "/custom/path/logs"
 
   # Log verbosity level for the log file.
   # Options: DEBUG, INFO, WARNING, ERROR

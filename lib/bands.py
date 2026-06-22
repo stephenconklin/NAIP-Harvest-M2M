@@ -144,6 +144,10 @@ def _extract_preset(source_file: Path, preset: str, gdal) -> Path | None:
     band_indices = _BAND_PRESETS[preset]
     out_path = source_file.with_name(f"{source_file.stem}_{preset}.tif")
 
+    if out_path.exists():
+        log.info("  Skipping %s (already extracted): %s", preset.upper(), out_path.name)
+        return out_path
+
     log.debug("  Extracting %s → %s", preset.upper(), out_path.name)
 
     src_ds = gdal.Open(str(source_file), gdal.GA_ReadOnly)

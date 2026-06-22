@@ -43,6 +43,12 @@ python naip_download.py --config config.yaml --aoi my_area.geojson
 # Force re-download
 python naip_download.py --config config.yaml --aoi my_area.geojson --force-redownload
 
+# Skip ZIP extraction after download
+python naip_download.py --config config.yaml --aoi my_area.geojson --no-unzip
+
+# Extract ZIPs but delete the archive afterward
+python naip_download.py --config config.yaml --aoi my_area.geojson --no-keep-zip
+
 # Debug logging
 python naip_download.py --config config.yaml --aoi my_area.geojson --log-level DEBUG
 ```
@@ -53,24 +59,24 @@ There are no automated tests in this project. Manual testing uses `--dry-run` an
 
 ### Pipeline Flow (naip_download.py)
 
-`main()` runs six sequential steps; each step feeds directly into the next:
+`main()` runs seven sequential steps; each step feeds directly into the next:
 
 1. **AOI** (`lib/aoi.py`) — Loads GeoJSON or Shapefile, unions all features, reprojects to WGS84, returns `{geometry, bbox, geojson}`. Only the bbox is passed to M2M (as an MBR spatial filter).
 
-2. **Date ranges** — Read from `config.yaml` as a list of `{start, end}` dicts. CLI `--start`/`--end` replaces the entire list (not append).
+2. **Date ranges** — Read from `config.yaml` as a list of `{start, end}` dicts. CLI `--start`/`--end` replaces the entire list (not append). `product.resolution` optionally filters to a specific GSD ("30cm", "50cm", etc.); `product.max_results` caps the scene-search page size (default 50,000; M2M hard cap is also 50,000).
 
 3. **M2M API** (`lib/m2m.py`) — `M2MClient` is a context manager that logs in on enter and logs out on exit. Three-step API flow:
    - `search_naip()` → `scene-search` endpoint (one call per date range; deduplicates by `entityId`)
    - `get_download_options()` → `download-options` endpoint (chunked at 5,000 entity IDs); filters to `available=True` + `downloadSystem="dds"`, then `_prefer_geotiff()` selects one product per scene (preference: "Full Resolution" > "geotiff/tif" in name > first available)
-   - `get_download_urls()` → `download-request` then polls `download-retrieve` until all URLs are staged (10s interval, 30 attempts max)
+   - `get_download_urls()` → `download-request` then polls `download-retrieve` until all URLs are staged (30s interval, 60 attempts = 30 min max). When M2M marks requests as `duplicateProducts` it returns the original label; the poller uses that label because DDS tracks the queue under the first label, not the current one. DDS staging from cold storage typically takes several minutes; `available: []` with `queueSize: N` means files are queued but not yet staged.
 
-4. **Estimation** (`lib/estimator.py`) — Sums M2M-reported file sizes; falls back to 150 MB/scene average when sizes are 0. Prompts `[y/N]` unless `--dry-run` (which returns without downloading).
+4. **Estimation** (`lib/estimator.py`) — Sums M2M-reported file sizes; falls back to 150 MB/scene average when sizes are 0. Prompts `[y/N]` unless `--dry-run`. `--dry-run` exits here using sizes from `download-options` (step 3) — it does **not** call `get_download_urls()`, so no URL staging occurs.
 
-5. **Download** (`lib/downloader.py`) — Prefers `aria2c` (multi-connection parallel); falls back to sequential `requests` if `aria2c` is not on PATH. aria2c runs in batches (4× `max_concurrent`, min 20 files); checkpoint is written after each file completes. Checkpoint is a JSON dict keyed by `entityId` stored at `checkpoints/completed_downloads.json`. The skip check uses the checkpointed path (not the computed dest) so files renamed by the unzipper are correctly skipped on re-runs.
+5. **Download** (`lib/downloader.py`) — Prefers `aria2c` (multi-connection parallel); falls back to sequential `requests` if `aria2c` is not on PATH. aria2c runs in batches (4× `max_concurrent`, min 20 files); checkpoint is written after each file completes. Checkpoint is a JSON dict keyed by `entityId` stored at `checkpoints/completed_downloads.json`. The skip check uses the checkpointed path (not the computed dest) so files renamed by the unzipper are correctly skipped on re-runs. Files are saved under `<output_dir>/<state>/<year>/<scene>.tif`.
 
 6. **ZIP extraction** (`lib/unzipper.py`) — M2M sometimes delivers NAIP scenes as ZIP archives even when a GeoTIFF product is selected. After download, each file is inspected by magic bytes; ZIPs are extracted to the output directory using the canonical DOQQ filename from inside the archive (e.g. `m_3807905_ne_17_060_20200703.tif`). The original archive is renamed to `.zip` (`keep_zip: true`) or deleted. The checkpoint is updated to point at the extracted TIF so future runs skip correctly. Controlled by `download.unzip` and `download.keep_zip` in config, or `--no-unzip` / `--no-keep-zip` CLI flags.
 
-7. **Band extraction** (`lib/bands.py`) — Runs GDAL `gdal_translate` to extract RGB (bands 1,2,3), NIR (band 4), or CIR (bands 4,1,2) subsets. Output files use `_rgb.tif`, `_nir.tif`, `_cir.tif` suffixes. `--extract-only` flag skips steps 1–6 entirely and scans the output directory for source TIFFs.
+7. **Band extraction** (`lib/bands.py`) — Runs GDAL `gdal_translate` to extract RGB (bands 1,2,3), NIR (band 4), or CIR (bands 4,1,2) subsets. Output files use `_rgb.tif`, `_nir.tif`, `_cir.tif` suffixes. `--extract-only` flag skips steps 1–6 entirely and scans the output directory for source TIFFs. `bands.delete_source_after_extract: true` removes the original 4-band TIF after extraction to save disk space.
 
 ### Config / CLI Override Pattern
 
@@ -100,7 +106,7 @@ Password-based M2M login was deprecated February 2025. This pipeline uses the `l
 - All modules use `lib/logger.py`'s `get_logger(__name__)` pattern; never `print()` for pipeline status (only `estimator.py` uses `print()` for the interactive prompt).
 - `config.yaml` is gitignored. Never commit credentials. `config.example.yaml` is the committed template.
 - `shapefiles/` contains sample AOIs (Dolly Sods, West Virginia) for testing.
-- `logs/` and `checkpoints/` are gitignored runtime directories.
+- `logs/` and `checkpoints/` are gitignored runtime directories created automatically as siblings of `output.dir` (e.g. if `output.dir` is `/data/run1/output`, logs go to `/data/run1/logs`). Override by setting `logging.log_dir` or `download.checkpoint_dir` explicitly in config.
 
 ## Working with Claude Code
 

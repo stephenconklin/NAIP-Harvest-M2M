@@ -77,24 +77,24 @@ def download_all(
     # Use the checkpointed path (not the computed dest) for the existence check —
     # the file may have been renamed by the unzipper after a previous run.
     pending = []
-    skipped = 0
+    skipped_files: list[Path] = []
     for dl in download_urls:
         dest = _destination_path(out_path, dl)
         eid = dl.get("entityId", "")
         if not force_redownload and eid in checkpoint:
-            ckpt_path = Path(checkpoint[eid])
-            if ckpt_path.exists():
-                log.debug("Skipping (already downloaded): %s", ckpt_path.name)
-                skipped += 1
+            ckpt_file = Path(checkpoint[eid])
+            if ckpt_file.exists():
+                log.debug("Skipping (already downloaded): %s", ckpt_file.name)
+                skipped_files.append(ckpt_file)
                 continue
         pending.append((dl, dest))
 
-    if skipped:
-        log.info("Skipping %d already-downloaded scene(s).", skipped)
+    if skipped_files:
+        log.info("Skipping %d already-downloaded scene(s).", len(skipped_files))
 
     if not pending:
         log.info("All scenes already downloaded. Nothing to do.")
-        return [_destination_path(out_path, dl) for dl in download_urls]
+        return skipped_files
 
     log.info("Downloading %d scene(s) to: %s", len(pending), out_path)
 
@@ -112,10 +112,10 @@ def download_all(
     log.info(
         "Download complete: %d succeeded, %d skipped, %d failed.",
         len(completed),
-        skipped,
+        len(skipped_files),
         len(pending) - len(completed),
     )
-    return completed
+    return completed + skipped_files
 
 
 # ---------------------------------------------------------------------------
