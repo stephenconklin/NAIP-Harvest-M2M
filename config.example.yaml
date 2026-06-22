@@ -74,9 +74,12 @@ bands:
 # Output
 # -----------------------------------------------------------------------------
 output:
-  # Root output directory. Downloaded files are saved under <dir>/output/<state>/<year>/<scene>.tif.
-  # Logs and checkpoints are written to sibling directories <dir>/logs/ and <dir>/checkpoints/.
-  dir: "./output"
+  # Base directory for this download run. The pipeline creates three subdirectories:
+  #   <dir>/output/<state>/<year>/<scene>.tif  — downloaded GeoTIFFs
+  #   <dir>/logs/                              — log files
+  #   <dir>/checkpoints/                       — resume checkpoint
+  # Override logs or checkpoints paths individually below if needed.
+  dir: "."
 
 # -----------------------------------------------------------------------------
 # Download Settings

@@ -189,7 +189,7 @@ def main() -> int:
     # 5. Download
     # ------------------------------------------------------------------
     dl_cfg = cfg.get("download", {})
-    output_dir = cfg.get("output", {}).get("dir", "./output")
+    output_dir = str(Path(cfg.get("output", {}).get("dir", ".")) / "output")
 
     try:
         completed_files = download_all(
@@ -261,7 +261,7 @@ def _run_extract_only(cfg: dict, log) -> int:
     Returns:
         0 on success, 1 on error.
     """
-    output_dir = Path(cfg.get("output", {}).get("dir", "./output"))
+    output_dir = Path(cfg.get("output", {}).get("dir", ".")) / "output"
     extract_presets = cfg.get("bands", {}).get("extract_bands", [])
     delete_source = cfg.get("bands", {}).get("delete_source_after_extract", False)
 
@@ -337,22 +337,22 @@ def load_config(config_path: str) -> dict:
     cfg.setdefault("dates", {"ranges": []})
     cfg.setdefault("product", {"max_results": 50000})
     cfg.setdefault("bands", {"extract_bands": [], "delete_source_after_extract": False})
-    cfg.setdefault("output", {"dir": "./output"})
+    cfg.setdefault("output", {"dir": "."})
 
-    # Derive sibling dirs from output dir so logs and checkpoints live
-    # alongside downloaded data rather than in the project directory.
-    output_parent = Path(cfg["output"].get("dir", "./output")).parent
+    # output.dir is the run root; TIFFs land in <dir>/output/<state>/<year>/,
+    # logs in <dir>/logs/, and checkpoints in <dir>/checkpoints/.
+    output_base = Path(cfg["output"].get("dir", "."))
 
     dl = cfg.setdefault("download", {})
     dl.setdefault("max_concurrent", 5)
     dl.setdefault("connections_per_file", 4)
-    dl.setdefault("checkpoint_dir", str(output_parent / "checkpoints"))
+    dl.setdefault("checkpoint_dir", str(output_base / "checkpoints"))
     dl.setdefault("force_redownload", False)
     dl.setdefault("unzip", True)
     dl.setdefault("keep_zip", True)
 
     log_cfg = cfg.setdefault("logging", {})
-    log_cfg.setdefault("log_dir", str(output_parent / "logs"))
+    log_cfg.setdefault("log_dir", str(output_base / "logs"))
     log_cfg.setdefault("level", "INFO")
 
     return cfg
@@ -476,7 +476,11 @@ examples:
     parser.add_argument(
         "--output", "-o",
         metavar="DIR",
-        help="Output directory for downloaded files. Overrides config.",
+        help=(
+            "Run base directory. TIFFs are saved to <DIR>/output/<state>/<year>/; "
+            "logs and checkpoints go to <DIR>/logs/ and <DIR>/checkpoints/. "
+            "Overrides config."
+        ),
     )
 
     # --- Download options ---
@@ -533,7 +537,7 @@ examples:
         "--extract-only",
         action="store_true",
         help=(
-            "Skip download. Scan --output directory for existing 4-band GeoTIFFs "
+            "Skip download. Scan <output.dir>/output/ for existing 4-band GeoTIFFs "
             "and run band extraction only. Requires --extract-bands."
         ),
     )
