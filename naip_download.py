@@ -339,7 +339,7 @@ def load_config(config_path: str) -> dict:
     cfg.setdefault("bands", {"extract_bands": [], "delete_source_after_extract": False})
     cfg.setdefault("output", {"dir": "."})
 
-    # output.dir is the run root; TIFFs land in <dir>/output/<state>/<year>/,
+    # output.dir is the run root; TIFFs land in <dir>/output/ (flat),
     # logs in <dir>/logs/, and checkpoints in <dir>/checkpoints/.
     output_base = Path(cfg["output"].get("dir", "."))
 
@@ -477,7 +477,7 @@ examples:
         "--output", "-o",
         metavar="DIR",
         help=(
-            "Run base directory. TIFFs are saved to <DIR>/output/<state>/<year>/; "
+            "Run base directory. TIFFs are saved to <DIR>/output/; "
             "logs and checkpoints go to <DIR>/logs/ and <DIR>/checkpoints/. "
             "Overrides config."
         ),

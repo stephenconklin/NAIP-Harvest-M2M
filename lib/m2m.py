@@ -446,8 +446,8 @@ def _prefer_geotiff(options: list[dict]) -> list[dict]:
     From a list of available DDS options, select one product per scene.
 
     Preference order (by productName, case-insensitive):
-      1. Anything containing "geotiff" or "tif"
-      2. Anything containing "full resolution"
+      1. Anything containing "full resolution"
+      2. Anything containing "geotiff" or "tif"
       3. First available option (fallback — keeps us from silently dropping scenes)
 
     Groups by entityId so each scene contributes at most one download.

@@ -150,6 +150,14 @@ def _extract_preset(source_file: Path, preset: str, gdal) -> Path | None:
 
     log.debug("  Extracting %s → %s", preset.upper(), out_path.name)
 
+    # GDAL has no standard color-interpretation enum for infrared, so only
+    # "rgb" gets explicit tagging — nir/cir are left as GDAL's default
+    # (undefined), same as gdal_translate would leave them.
+    color_interp = (
+        [gdal.GCI_RedBand, gdal.GCI_GreenBand, gdal.GCI_BlueBand]
+        if preset == "rgb" else None
+    )
+
     src_ds = gdal.Open(str(source_file), gdal.GA_ReadOnly)
     if src_ds is None:
         log.error("GDAL could not open: %s", source_file)
@@ -193,6 +201,8 @@ def _extract_preset(source_file: Path, preset: str, gdal) -> Path | None:
             out_b.WriteArray(data)
             if nodata is not None:
                 out_b.SetNoDataValue(nodata)
+            if color_interp:
+                out_b.SetColorInterpretation(color_interp[out_band_idx - 1])
             out_b.FlushCache()
 
         out_ds.FlushCache()

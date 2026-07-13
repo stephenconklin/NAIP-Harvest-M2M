@@ -72,11 +72,11 @@ There are no automated tests in this project. Manual testing uses `--dry-run` an
 
 4. **Estimation** (`lib/estimator.py`) — Sums M2M-reported file sizes; falls back to 150 MB/scene average when sizes are 0. Prompts `[y/N]` unless `--dry-run`. `--dry-run` exits here using sizes from `download-options` (step 3) — it does **not** call `get_download_urls()`, so no URL staging occurs.
 
-5. **Download** (`lib/downloader.py`) — Prefers `aria2c` (multi-connection parallel); falls back to sequential `requests` if `aria2c` is not on PATH. aria2c runs in batches (4× `max_concurrent`, min 20 files); checkpoint is written after each file completes. Checkpoint is a JSON dict keyed by `entityId` stored at `checkpoints/completed_downloads.json`. The skip check uses the checkpointed path (not the computed dest) so files renamed by the unzipper are correctly skipped on re-runs. Files are saved under `<output.dir>/output/<state>/<year>/<scene>.tif`.
+5. **Download** (`lib/downloader.py`) — Prefers `aria2c` (multi-connection parallel); falls back to sequential `requests` if `aria2c` is not on PATH. aria2c runs in batches (4× `max_concurrent`, min 20 files); checkpoint is written after each file completes. Checkpoint is a JSON dict keyed by `entityId` stored at `checkpoints/completed_downloads.json`. The skip check uses the checkpointed path (not the computed dest) so files renamed by the unzipper are correctly skipped on re-runs. Files are saved flat under `<output.dir>/output/<scene>.tif` — there is no `<state>/<year>/` subdirectory structure.
 
 6. **ZIP extraction** (`lib/unzipper.py`) — M2M sometimes delivers NAIP scenes as ZIP archives even when a GeoTIFF product is selected. After download, each file is inspected by magic bytes; ZIPs are extracted to the output directory using the canonical DOQQ filename from inside the archive (e.g. `m_3807905_ne_17_060_20200703.tif`). The original archive is renamed to `.zip` (`keep_zip: true`) or deleted. The checkpoint is updated to point at the extracted TIF so future runs skip correctly. Controlled by `download.unzip` and `download.keep_zip` in config, or `--no-unzip` / `--no-keep-zip` CLI flags.
 
-7. **Band extraction** (`lib/bands.py`) — Runs GDAL `gdal_translate` to extract RGB (bands 1,2,3), NIR (band 4), or CIR (bands 4,1,2) subsets. Output files use `_rgb.tif`, `_nir.tif`, `_cir.tif` suffixes. `--extract-only` flag skips steps 1–6 entirely and scans the output directory for source TIFFs. `bands.delete_source_after_extract: true` removes the original 4-band TIF after extraction to save disk space.
+7. **Band extraction** (`lib/bands.py`) — Uses the GDAL Python API (`osgeo.gdal`, not the `gdal_translate` CLI) to extract RGB (bands 1,2,3), NIR (band 4), or CIR (bands 4,1,2) subsets. Output files use `_rgb.tif`, `_nir.tif`, `_cir.tif` suffixes. `--extract-only` flag skips steps 1–6 entirely and scans the output directory for source TIFFs. `bands.delete_source_after_extract: true` removes the original 4-band TIF after extraction to save disk space.
 
 ### Config / CLI Override Pattern
 
@@ -106,7 +106,7 @@ Password-based M2M login was deprecated February 2025. This pipeline uses the `l
 - All modules use `lib/logger.py`'s `get_logger(__name__)` pattern; never `print()` for pipeline status (only `estimator.py` uses `print()` for the interactive prompt).
 - `config.yaml` is gitignored. Never commit credentials. `config.example.yaml` is the committed template.
 - `shapefiles/` contains sample AOIs (Dolly Sods, West Virginia) for testing.
-- `output.dir` is the run base directory. The pipeline creates three subdirectories within it: `output/<state>/<year>/` for TIFFs, `logs/` for log files, and `checkpoints/` for resume state (e.g. if `output.dir` is `/data/run1`, TIFFs go to `/data/run1/output/`, logs to `/data/run1/logs/`). Override log or checkpoint paths individually with `logging.log_dir` or `download.checkpoint_dir` in config.
+- `output.dir` is the run base directory. The pipeline creates three subdirectories within it: `output/` for TIFFs (flat, no `<state>/<year>/` breakdown), `logs/` for log files, and `checkpoints/` for resume state (e.g. if `output.dir` is `/data/run1`, TIFFs go to `/data/run1/output/`, logs to `/data/run1/logs/`). Override log or checkpoint paths individually with `logging.log_dir` or `download.checkpoint_dir` in config.
 
 ## Working with Claude Code
 

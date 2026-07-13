@@ -75,9 +75,9 @@ bands:
 # -----------------------------------------------------------------------------
 output:
   # Base directory for this download run. The pipeline creates three subdirectories:
-  #   <dir>/output/<state>/<year>/<scene>.tif  — downloaded GeoTIFFs
-  #   <dir>/logs/                              — log files
-  #   <dir>/checkpoints/                       — resume checkpoint
+  #   <dir>/output/<scene>.tif  — downloaded GeoTIFFs (flat, no state/year breakdown)
+  #   <dir>/logs/               — log files
+  #   <dir>/checkpoints/        — resume checkpoint
   # Override logs or checkpoints paths individually below if needed.
   dir: "."
 
