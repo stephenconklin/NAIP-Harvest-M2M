@@ -318,7 +318,10 @@ class M2MClient:
         # under the original label. The staging URLs in preparingDownloads are
         # DDS ticket references — not downloadable. Final URLs come from
         # download-retrieve once DDS finishes staging.
-        duplicate_labels = set(request_result.get("duplicateProducts", {}).values())
+        # duplicateProducts is documented as a map, but the API's PHP backend
+        # serialises an empty map as [] rather than {} — guard against that.
+        duplicate_products = request_result.get("duplicateProducts") or {}
+        duplicate_labels = set(duplicate_products.values()) if isinstance(duplicate_products, dict) else set()
 
         log.info(
             "  Immediately available: %d | Staging (DDS queue): %d",
